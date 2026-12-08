@@ -1,0 +1,1643 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Atlas Universitario Interactivo — 11 Destinos, Espacios y Experiencias</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,600;1,6..72,400&display=swap"
+    rel="stylesheet"
+  />
+  <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+  <script src="https://cdn.jsdelivr.net/npm/topojson-client@3"></script>
+  <style>
+    /* Variables cromáticas y tipográficas de estética editorial en papel */
+    :root {
+      --paper: #f3eddf;
+      --paper-elevated: #fbf8f1;
+      --paper-sunk: #e8e0ce;
+      --ink: #1d1c19;
+      --ink-soft: #57534a;
+      --ink-muted: #7c7669;
+      --accent: #8c2d19;
+      --accent-soft: rgba(140, 45, 25, 0.11);
+      --sage: #2f5241;
+      --sage-soft: rgba(47, 82, 65, 0.12);
+      --ochre: #9a671e;
+      --border: #d5ccb8;
+      --shadow: 0 10px 28px rgba(29, 28, 25, 0.08);
+      --radius: 12px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    h1, h2, h3, .serif {
+      font-family: 'Newsreader', Georgia, serif;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+    }
+
+    /* Cabecera editorial fija con navegación por pestañas */
+    header.topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(243, 237, 223, 0.95);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .brand {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .brand .eyebrow {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 1.45rem;
+      line-height: 1.2;
+    }
+
+    nav.tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      background: var(--paper-sunk);
+      padding: 4px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+
+    nav.tabs button {
+      border: none;
+      background: transparent;
+      color: var(--ink-soft);
+      font-family: inherit;
+      font-size: 0.86rem;
+      font-weight: 600;
+      padding: 8px 14px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    nav.tabs button.active {
+      background: var(--paper-elevated);
+      color: var(--ink);
+      box-shadow: 0 2px 6px rgba(29, 28, 25, 0.08);
+    }
+
+    .container {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 20px 24px 48px;
+    }
+
+    .view {
+      display: none;
+    }
+
+    .view.active {
+      display: block;
+    }
+
+    /* Barra de avisos (reemplazo seguro sin alert()) */
+    .notice-bar {
+      display: none;
+      margin-bottom: 14px;
+      padding: 10px 14px;
+      border-radius: 10px;
+      background: var(--sage-soft);
+      border: 1px solid rgba(47, 82, 65, 0.28);
+      color: var(--ink);
+      font-size: 0.85rem;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .notice-bar.visible {
+      display: flex;
+    }
+
+    /* Cuadrícula principal: Mapa + Ficha lateral */
+    .map-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.55fr) minmax(350px, 1fr);
+      gap: 20px;
+      align-items: start;
+    }
+
+    @media (max-width: 1060px) {
+      .map-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .map-card, .detail-card, .analysis-card, .table-wrap {
+      background: var(--paper-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+
+    .map-card {
+      overflow: hidden;
+    }
+
+    .map-toolbar {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: #f8f4ea;
+      font-size: 0.84rem;
+      color: var(--ink-soft);
+    }
+
+    .map-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn {
+      border: 1px solid var(--border);
+      background: var(--paper-elevated);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 0.82rem;
+      font-weight: 600;
+      padding: 6px 11px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .btn:hover {
+      border-color: var(--ink-soft);
+      background: var(--paper);
+    }
+
+    .btn.primary {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+
+    .btn.primary:hover {
+      background: #732312;
+    }
+
+    #map-wrapper {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9.5;
+      min-height: 420px;
+      background: #dce9f0;
+      cursor: grab;
+      touch-action: none;
+    }
+
+    #map-wrapper:active {
+      cursor: grabbing;
+    }
+
+    svg#world-map {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .country-path {
+      stroke: #46545d;
+      stroke-width: 0.7;
+      transition: fill 0.15s ease;
+    }
+
+    .country-path.highlighted-country {
+      stroke: #1d1c19;
+      stroke-width: 1.3;
+    }
+
+    .pin-group {
+      cursor: pointer;
+    }
+
+    .pin-leader {
+      stroke: var(--accent);
+      stroke-width: 1.35;
+      stroke-dasharray: 2.5 2;
+      fill: none;
+      opacity: 0.9;
+    }
+
+    .pin-dot {
+      fill: var(--accent);
+      stroke: #fff;
+      stroke-width: 2;
+    }
+
+    .pin-group.selected .pin-dot {
+      fill: var(--sage);
+    }
+
+    .pin-badge {
+      font-family: 'Inter', sans-serif;
+      font-size: 10px;
+      font-weight: 600;
+      fill: var(--ink);
+      pointer-events: none;
+    }
+
+    .pin-pill-bg {
+      fill: rgba(251, 248, 241, 0.96);
+      stroke: var(--border);
+      stroke-width: 1;
+      filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.12));
+    }
+
+    .pin-group.selected .pin-pill-bg {
+      fill: #eef6f1;
+      stroke: var(--sage);
+      stroke-width: 1.4;
+    }
+
+    /* Ficha detallada lateral */
+    .detail-card {
+      padding: 18px 20px;
+    }
+
+    .uni-selector-strip {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 10px;
+      margin-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .uni-chip {
+      flex: 0 0 auto;
+      border: 1px solid var(--border);
+      background: var(--paper);
+      color: var(--ink-soft);
+      font-size: 0.77rem;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+
+    .uni-chip.active {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+
+    .photo-stage {
+      position: relative;
+      border-radius: 10px;
+      overflow: hidden;
+      background: var(--paper-sunk);
+      border: 1px solid var(--border);
+      aspect-ratio: 4 / 3;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 12px;
+    }
+
+    .photo-stage img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .photo-placeholder {
+      padding: 20px;
+      text-align: center;
+      color: var(--ink-soft);
+      font-size: 0.88rem;
+    }
+
+    .meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin-bottom: 10px;
+    }
+
+    .tag {
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 6px;
+      background: var(--paper-sunk);
+      color: var(--ink-soft);
+      border: 1px solid var(--border);
+    }
+
+    .tag.accent {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-color: rgba(140, 45, 25, 0.25);
+    }
+
+    .tag.sage {
+      background: var(--sage-soft);
+      color: var(--sage);
+      border-color: rgba(47, 82, 65, 0.25);
+    }
+
+    .student-summary {
+      background: #f6f1e4;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 0.87rem;
+      margin-bottom: 12px;
+    }
+
+    .section-block {
+      margin-top: 13px;
+      padding-top: 11px;
+      border-top: 1px solid var(--border);
+    }
+
+    .section-block h4 {
+      margin: 0 0 5px;
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--accent);
+    }
+
+    .section-block p {
+      margin: 0;
+      font-size: 0.91rem;
+      color: var(--ink);
+    }
+
+    .reflection-box {
+      background: #f8f5ec;
+      border-left: 3px solid var(--accent);
+      padding: 9px 12px;
+      border-radius: 0 8px 8px 0;
+      font-size: 0.9rem;
+    }
+
+    blockquote.testimonio {
+      margin: 7px 0 0;
+      padding: 9px 13px;
+      background: #f2f7f4;
+      border-left: 3px solid var(--sage);
+      border-radius: 0 8px 8px 0;
+      font-family: 'Newsreader', serif;
+      font-style: italic;
+      font-size: 0.98rem;
+      color: var(--ink);
+    }
+
+    .attribution-line {
+      margin-top: 6px;
+      font-size: 0.8rem;
+      color: var(--ink-muted);
+    }
+
+    .edit-box {
+      margin-top: 12px;
+      padding: 12px;
+      background: var(--paper);
+      border: 1px dashed var(--ink-muted);
+      border-radius: 8px;
+      display: none;
+    }
+
+    .edit-box.open {
+      display: block;
+    }
+
+    .edit-box label {
+      display: block;
+      font-size: 0.78rem;
+      font-weight: 600;
+      margin-top: 8px;
+      margin-bottom: 3px;
+      color: var(--ink-soft);
+    }
+
+    .edit-box input,
+    .edit-box textarea {
+      width: 100%;
+      font-family: inherit;
+      font-size: 0.86rem;
+      padding: 7px 9px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--paper-elevated);
+      color: var(--ink);
+    }
+
+    .edit-box textarea {
+      min-height: 66px;
+      resize: vertical;
+    }
+
+    /* Pestaña de Semejanzas y Diferencias */
+    .analysis-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 16px;
+      margin-bottom: 22px;
+    }
+
+    .analysis-card {
+      padding: 18px;
+    }
+
+    .analysis-card h3 {
+      margin: 0 0 8px;
+      font-size: 1.15rem;
+      color: var(--accent);
+    }
+
+    .analysis-card p {
+      margin: 0;
+      font-size: 0.91rem;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+    }
+
+    table.comp-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+      min-width: 920px;
+    }
+
+    table.comp-table th,
+    table.comp-table td {
+      padding: 11px 13px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+
+    table.comp-table th {
+      background: #f5efe2;
+      font-weight: 700;
+      color: var(--ink);
+      position: sticky;
+      top: 0;
+    }
+
+    table.comp-table tr:hover td {
+      background: #faf6ed;
+    }
+
+    /* Pestaña de Gestionar Fotos */
+    .photos-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(255px, 1fr));
+      gap: 16px;
+      margin-top: 14px;
+    }
+
+    .photo-slot-card {
+      background: var(--paper-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .photo-slot-thumb {
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      border-radius: 8px;
+      overflow: hidden;
+      background: var(--paper-sunk);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.8rem;
+      color: var(--ink-muted);
+      text-align: center;
+      padding: 8px;
+    }
+
+    .photo-slot-thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="eyebrow">Atlas Académico · 11 Destinos Universitarios</span>
+      <h1>Espacios, Fotografías, Reflexiones y Semejanzas</h1>
+    </div>
+    <nav class="tabs" role="tablist">
+      <button class="active" data-tab="map-view" type="button">Mapa y Fichas</button>
+      <button data-tab="compare-view" type="button">Semejanzas y Diferencias</button>
+      <button data-tab="photos-view" type="button">Gestionar Fotos</button>
+    </nav>
+  </header>
+
+  <main class="container">
+    <div id="notice-bar" class="notice-bar" role="status" aria-live="polite">
+      <span id="notice-text"></span>
+      <button class="btn" id="notice-close" type="button">Cerrar</button>
+    </div>
+
+    <!-- Vista 1: Mapa y Fichas -->
+    <section id="map-view" class="view active">
+      <div class="map-grid">
+        <div class="map-card">
+          <div class="map-toolbar">
+            <span><strong>Países diferenciados</strong> y chinchetas espaciadas con líneas guía para evitar solapamientos.</span>
+            <div class="map-controls">
+              <button class="btn" id="zoom-in" type="button">+</button>
+              <button class="btn" id="zoom-out" type="button">−</button>
+              <button class="btn" id="zoom-reset" type="button">Restablecer</button>
+              <button class="btn primary" id="go-photos-btn" type="button">Gestionar fotos</button>
+            </div>
+          </div>
+          <div id="map-wrapper">
+            <svg id="world-map" viewBox="0 0 960 540" aria-label="Mapa del mundo con países diferenciados y 11 destinos"></svg>
+          </div>
+        </div>
+
+        <aside class="detail-card" id="detail-panel"></aside>
+      </div>
+    </section>
+
+    <!-- Vista 2: Semejanzas y Diferencias -->
+    <section id="compare-view" class="view">
+      <div class="analysis-grid">
+        <div class="analysis-card">
+          <h3>Lo que tienen en común</h3>
+          <p>
+            Casi todos vienen de Gran Canaria —nueve de once, junto a alguien de Galicia y otra persona de Filipinas— y han movido ficha lejos de lo conocido. En casi todas las fotos aparecen entradas, patios, plazas o ventanas mirando hacia fuera, justo donde la facultad se mezcla con la calle y con el día a día del lugar.
+          </p>
+        </div>
+        <div class="analysis-card">
+          <h3>Lo que cambia de un lugar a otro</h3>
+          <p>
+            No es lo mismo estudiar ADET, Comunicación y Creación Audiovisual, Derecho, Filología Hispánica, Lenguas Modernas, Ingeniería Informática, Traducción e Interpretación o Ingeniería Aeroespacial, ni vivirlo entre el bullicio de Buenos Aires o la piedra de Salamanca que entre patios con vistas a las montañas en Chile, campus en Chiba o Seúl, o el frío de Sheffield o Virginia Occidental.
+          </p>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="comp-table" id="comparison-table">
+          <thead>
+            <tr>
+              <th>Destino y Universidad</th>
+              <th>Estudiante, Edad, Origen y Grado</th>
+              <th>Espacio y Contexto</th>
+              <th>Por qué se elige la foto y experiencia</th>
+              <th>Reflexión personal</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Vista 3: Gestionar Fotos -->
+    <section id="photos-view" class="view">
+      <div class="detail-card">
+        <h2 style="margin:0 0 6px;">Gestión de fotografías para las 11 fichas</h2>
+        <p style="margin:0 0 12px; color:var(--ink-soft); font-size:0.92rem;">
+          Sube o actualiza las fotografías de cada destino desde tu dispositivo. El destino de <strong>Virginia Occidental (Curro)</strong> permanece listo para subir su foto del <em>Innovation Center</em>, y todos los cambios quedan guardados en tu navegador.
+        </p>
+        <div style="display:flex; flex-wrap:wrap; gap:8px;">
+          <button class="btn" id="clear-custom-photos-btn" type="button">Limpiar fotos guardadas</button>
+          <button class="btn" id="reset-all-data-btn" type="button">Restablecer textos base</button>
+        </div>
+      </div>
+      <div class="photos-grid" id="photos-grid"></div>
+    </section>
+  </main>
+
+  <script>
+    /**
+     * Genera ilustraciones SVG editoriales limpias de respaldo para los destinos con escena base,
+     * manteniendo Virginia Occidental sin foto asignada por defecto hasta que se suba una.
+     */
+    function createEditorialScene({ topColor, bottomColor, accent, badge, title, subtitle, kind }) {
+      const motifs = {
+        buenosAires: `
+          <rect x="115" y="110" width="140" height="220" fill="#e6dcc8" stroke="#57534a" stroke-width="2"/>
+          <rect x="275" y="85" width="215" height="245" fill="#c7dce7" stroke="#57534a" stroke-width="2"/>
+          <rect x="510" y="125" width="155" height="205" fill="#efe7d6" stroke="#57534a" stroke-width="2"/>
+          <rect x="0" y="325" width="800" height="80" fill="#cbd2d9"/>
+        `,
+        chile: `
+          <polygon points="0,205 180,105 350,180 560,95 800,195 800,245 0,245" fill="#b7c9d6" stroke="#57534a" stroke-width="1.5"/>
+          <rect x="75" y="185" width="650" height="85" fill="#c97a5b" stroke="#57534a" stroke-width="2"/>
+          <rect x="0" y="270" width="800" height="135" fill="#dfd7c5"/>
+          <ellipse cx="400" cy="320" rx="95" ry="34" fill="#cbbd9f" stroke="#57534a" stroke-width="2"/>
+        `,
+        granCanaria: `
+          <rect x="235" y="125" width="320" height="175" rx="10" fill="#fffdf9" stroke="#57534a" stroke-width="2"/>
+          <path d="M150,320 L150,145 M610,320 L610,135" stroke="#6b4c35" stroke-width="11"/>
+          <circle cx="150" cy="140" r="36" fill="#2f5241" opacity="0.85"/>
+          <circle cx="610" cy="130" r="40" fill="#2f5241" opacity="0.85"/>
+        `,
+        sheffield: `
+          <polygon points="330,315 390,95 455,315" fill="#64748b" stroke="#334155" stroke-width="2"/>
+          <rect x="445" y="155" width="245" height="160" fill="#94a3b8" stroke="#334155" stroke-width="2"/>
+          <rect x="0" y="315" width="800" height="90" fill="#cbd5e1"/>
+        `,
+        chiba: `
+          <rect x="0" y="255" width="800" height="150" fill="#8cb389"/>
+          <path d="M230,255 Q390,145 560,255 Z" fill="#a8c79f" stroke="#2f5241" stroke-width="2"/>
+          <rect x="440" y="175" width="185" height="80" rx="10" fill="#d9ece8" stroke="#2f5241" stroke-width="2"/>
+          <rect x="26" y="24" width="24" height="381" fill="#334155"/>
+          <rect x="0" y="250" width="800" height="14" fill="#334155"/>
+        `,
+        seul: `
+          <rect x="420" y="75" width="230" height="245" fill="#e6dcc8" stroke="#57534a" stroke-width="2"/>
+          <polygon points="90,320 270,235 450,320" fill="#8cb389"/>
+          <circle cx="195" cy="270" r="14" fill="#d97706"/>
+          <circle cx="255" cy="260" r="16" fill="#b45309"/>
+        `,
+        alicante: `
+          <rect x="260" y="95" width="360" height="230" rx="8" fill="#efe7d6" stroke="#57534a" stroke-width="2"/>
+          <rect x="295" y="130" width="120" height="140" fill="#d8e8f0" stroke="#57534a" stroke-width="1.5"/>
+          <path d="M125,330 L125,115" stroke="#7c5832" stroke-width="14"/>
+          <path d="M125,115 Q85,95 65,125 M125,115 Q165,95 185,125 M125,115 Q125,75 125,65" stroke="#2f5241" stroke-width="6" fill="none"/>
+        `,
+        salamanca: `
+          <rect x="120" y="95" width="560" height="225" fill="#e8cfa8" stroke="#57534a" stroke-width="2"/>
+          <rect x="330" y="155" width="140" height="165" fill="#dfc093" stroke="#57534a" stroke-width="2"/>
+          <polygon points="315,155 400,105 485,155" fill="#e8cfa8" stroke="#57534a" stroke-width="2"/>
+          <polygon points="240,320 400,265 560,320" fill="#d5ccb8" stroke="#57534a" stroke-width="2"/>
+        `,
+        valencia: `
+          <rect x="190" y="155" width="420" height="150" rx="6" fill="#f7f2e6" stroke="#57534a" stroke-width="2"/>
+          <line x1="125" y1="325" x2="125" y2="95" stroke="#7c5832" stroke-width="12"/>
+          <line x1="665" y1="325" x2="665" y2="85" stroke="#7c5832" stroke-width="12"/>
+          <circle cx="125" cy="90" r="34" fill="#2f5241"/>
+          <circle cx="665" cy="80" r="36" fill="#2f5241"/>
+        `,
+        madrid: `
+          <rect x="145" y="95" width="510" height="225" rx="6" fill="#efe7d6" stroke="#57534a" stroke-width="2"/>
+          <polygon points="310,320 400,255 490,320" fill="#d5ccb8" stroke="#57534a" stroke-width="2"/>
+          <line x1="190" y1="320" x2="190" y2="175" stroke="#1d1c19" stroke-width="3"/>
+          <rect x="190" y="178" width="42" height="26" fill="#8c2d19"/>
+        `
+      };
+
+      const svg = `
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="800" height="500">
+          <defs>
+            <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="${topColor}"/>
+              <stop offset="100%" stop-color="${bottomColor}"/>
+            </linearGradient>
+          </defs>
+          <rect width="800" height="500" fill="url(#g)"/>
+          ${motifs[kind] || ""}
+          <rect x="0" y="405" width="800" height="95" fill="#1d1c19"/>
+          <rect x="24" y="18" width="752" height="40" rx="9" fill="#fffdf9" fill-opacity="0.92" stroke="#d5ccb8"/>
+          <circle cx="46" cy="38" r="6" fill="${accent}"/>
+          <text x="62" y="43" font-family="Inter, sans-serif" font-size="13" font-weight="700" fill="#1d1c19">${badge}</text>
+          <text x="760" y="42" text-anchor="end" font-family="Inter, sans-serif" font-size="11.5" font-weight="600" fill="#57534a">${subtitle}</text>
+          <text x="36" y="440" font-family="Newsreader, Georgia, serif" font-size="21" fill="#fbf8f1">${title}</text>
+          <text x="36" y="468" font-family="Inter, sans-serif" font-size="12" fill="#d5ccb8">Escena de referencia · Puedes subir o cambiar la foto en "Gestionar Fotos"</text>
+        </svg>
+      `;
+      return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
+    }
+
+    const UNIVERSITIES = [
+      {
+        id: "buenos_aires",
+        city: "Buenos Aires",
+        country: "Argentina",
+        isoNumeric: "032",
+        coords: [-58.3816, -34.6037],
+        pinOffset: [-50, -26],
+        university: "UCES — Universidad de Ciencias Empresariales y Sociales",
+        student: "Daniel, 20 años",
+        origin: "Galicia",
+        degree: "ADET (ADE Tecnología)",
+        spaceType: "Edificio urbano vertical en calle con tránsito y fachadas vecinas",
+        environment: "Trama urbana densa, cableado, automóviles y arquitectura mixta",
+        photoTitle: "Fachada vidriada de UCES entre edificios clásicos y coches en la calle",
+        photoWhy: "Elegí esta foto porque enseña la facultad tal cual está metida en la ciudad: un edificio moderno con cristales apretado entre fachadas de toda la vida y con el movimiento de coches y cables justo delante. Para alguien que viene de Galicia a hacer ADET en Buenos Aires, la imagen resume muy bien esa idea de estudiar en medio del pulso de la calle, sin aislarte detrás de un campus cerrado. Lo que revela del espacio es una trama urbana densa, viva y muy mezclada, donde el interior de la facultad y el ir y venir de fuera se tocan de cerca.",
+        experienceInsight: "Se nota que el día a día pasa muy conectado con la calle: sales de clase y estás en pleno ruido y ritmo de ciudad, mezclando empresa y tecnología sin aislarte en un campus.",
+        personalReflection: "Pensando en Daniel, irse de Galicia a Buenos Aires para hacer ADET es cambiar por completo de aire y de ritmo. La foto encaja muy bien con esa idea de aprender en un sitio vivo, donde la calle misma te mete en el pulso del lugar.",
+        photoAuthor: "Fotografía aportada por Daniel (20 años · Galicia)",
+        testimony: "“Estar en una calle con tanta actividad y con edificios tan distintos alrededor hace que la experiencia universitaria se sienta muy pegada al ritmo de la ciudad.”",
+        testimonyAuthor: "Testimonio asociado a Daniel · 20 años · Galicia · ADET (ADE Tecnología) · UCES",
+        defaultPhoto: createEditorialScene({
+          topColor: "#8fb7d4",
+          bottomColor: "#e9eff2",
+          accent: "#8c2d19",
+          badge: "Buenos Aires · Argentina",
+          title: "UCES — Buenos Aires",
+          subtitle: "ADET · Entorno urbano",
+          kind: "buenosAires"
+        })
+      },
+      {
+        id: "chile",
+        city: "Santiago de Chile",
+        country: "Chile",
+        isoNumeric: "152",
+        coords: [-70.6483, -33.4489],
+        pinOffset: [-48, 24],
+        university: "Universidad de Chile (universidad pública, frente a la Católica)",
+        student: "Eduardo, 20 años",
+        origin: "Gran Canaria",
+        degree: "Comunicación y Creación Audiovisual",
+        spaceType: "Patio central con galerías de ladrillo, fuente octogonal y mesas exteriores",
+        environment: "Espacio exterior arbolado con la cordillera visible al fondo",
+        photoTitle: "Patio de ladrillo con fuente y mesas exteriores frente a las montañas",
+        photoWhy: "Esta foto me gusta porque muestra el patio como el corazón del día a día: galerías de ladrillo, fuente, mesas para sentarse y, asomando atrás, las montañas. Viniendo de Gran Canaria y estudiando Comunicación y Creación Audiovisual, llama la atención cómo conviven los ratos de charla a ras de suelo con la amplitud del paisaje de fondo. Revela un espacio abierto y con vida común, donde la arquitectura y el entorno natural acompañan las pausas entre clases.",
+        experienceInsight: "Da la sensación de que el patio es el verdadero punto de encuentro para charlar, parar un rato y mirar hacia fuera. Además vale la pena recordar que la Universidad de Chile es la pública, no la Católica.",
+        personalReflection: "En el caso de Eduardo, viniendo de Gran Canaria y estudiando Comunicación y Creación Audiovisual, se nota mucho esa sensibilidad por el lugar y por dejar claro qué es cada institución. Ese patio con las montañas detrás tiene algo muy visual, muy de fijarse en la luz y en cómo se habita el espacio.",
+        photoAuthor: "Fotografía aportada por Eduardo (20 años · Gran Canaria)",
+        testimony: "“Los patios exteriores y la presencia del paisaje de fondo marcan mucho el día a día, y es importante distinguir bien el carácter público de la Universidad de Chile.”",
+        testimonyAuthor: "Testimonio asociado a Eduardo · 20 años · Gran Canaria · Comunicación y Creación Audiovisual",
+        defaultPhoto: createEditorialScene({
+          topColor: "#8cb9db",
+          bottomColor: "#eef3f6",
+          accent: "#2f5241",
+          badge: "Santiago de Chile · Chile",
+          title: "Universidad de Chile (Pública)",
+          subtitle: "Comunicación y Creación Audiovisual",
+          kind: "chile"
+        })
+      },
+      {
+        id: "gran_canaria",
+        city: "Las Palmas de Gran Canaria",
+        country: "España",
+        isoNumeric: "724",
+        coords: [-15.4363, 28.1235],
+        pinOffset: [-44, 24],
+        university: "Entorno Universitario en Las Palmas de Gran Canaria",
+        student: "Ismael, 20 años",
+        origin: "Gran Canaria",
+        degree: "Derecho",
+        spaceType: "Edificio blanco contemporáneo con palmeras y flora subtropical",
+        environment: "Clima atlántico-subtropical, cielo con nubes y vegetación de la isla",
+        photoTitle: "Fachada blanca con vegetación y palmeras bajo cielo abierto",
+        photoWhy: "Me quedo con esta imagen porque se reconoce enseguida el aire de Gran Canaria: una fachada clara, plantas, palmeras y esa luz abierta que hace que todo se sienta más cercano. Para Ismael, que estudia Derecho en su tierra, la foto refleja un espacio cómodo y luminoso, con zonas exteriores que forman parte natural de la rutina. Lo que revela del lugar es un entorno desenfadado, con vegetación de la isla y una relación muy directa con el clima y lo propio.",
+        experienceInsight: "Refleja una rutina universitaria con buen tiempo, zonas abiertas y la comodidad de moverse en un sitio que ya se siente propio.",
+        personalReflection: "Para Ismael, hacer Derecho en Gran Canaria es vivir la carrera en casa, con su luz y su entorno de siempre. Poner su ficha al lado de quienes se han ido lejos ayuda a notar qué cambia cuando estudias en tu tierra y cuándo te toca empezar de cero fuera.",
+        photoAuthor: "Fotografía aportada por Ismael (20 años · Gran Canaria)",
+        testimony: "“Estudiar Derecho en Gran Canaria te permite vivir la carrera en un entorno cercano y luminoso, conectado con tu propio territorio.”",
+        testimonyAuthor: "Testimonio asociado a Ismael · 20 años · Gran Canaria · Derecho",
+        defaultPhoto: createEditorialScene({
+          topColor: "#6da4cf",
+          bottomColor: "#eaf2f7",
+          accent: "#9a671e",
+          badge: "Las Palmas de Gran Canaria · España",
+          title: "Las Palmas de Gran Canaria",
+          subtitle: "Derecho · Entorno insular",
+          kind: "granCanaria"
+        })
+      },
+      {
+        id: "sheffield",
+        city: "Sheffield",
+        country: "Reino Unido",
+        isoNumeric: "826",
+        coords: [-1.488, 53.381],
+        pinOffset: [24, -26],
+        university: "University of Sheffield — Students' Union",
+        student: "Adriana, 20 años",
+        origin: "Gran Canaria",
+        degree: "Filología Hispánica",
+        spaceType: "Plaza de acceso con edificio contemporáneo y zona de estar exterior",
+        environment: "Cielo gris nublado, arquitectura angulosa y estudiantes en tránsito",
+        photoTitle: "Entrada del Students' Union de Sheffield con estudiantes caminando bajo cielo nublado",
+        photoWhy: "Elegí esta toma porque el contraste salta a la vista: cielo gris, aire frío y un edificio de líneas angulosas, pero con estudiantes cruzando y dando vida a la entrada. Pensando en Adriana, que pasa de Gran Canaria a estudiar Filología Hispánica en Sheffield, la foto capta ese cambio fuerte de clima y de ambiente sin perder el movimiento cotidiano. Revela una plaza de acceso con mucho tránsito y un carácter de punto de encuentro donde se mueve la vida estudiantil.",
+        experienceInsight: "Transmite una experiencia muy distinta a la de Gran Canaria en cuanto al clima y a la luz, pero con mucha vida de estudiantes cruzando y haciendo comunidad en los espacios comunes.",
+        personalReflection: "Pensando en Adriana, pasar de Gran Canaria a estudiar Filología Hispánica en Sheffield es cambiar de cielo, de temperatura y de ambiente. Mirar el español desde un campus inglés, con ese aire más frío y movido, tiene que hacer que te fijes en cosas que aquí pasarías por alto.",
+        photoAuthor: "Fotografía aportada por Adriana (20 años · Gran Canaria)",
+        testimony: "“Estudiar Filología Hispánica en Sheffield, en un entorno tan distinto al de Gran Canaria, te hace ver el idioma y la vida universitaria desde otra perspectiva.”",
+        testimonyAuthor: "Testimonio asociado a Adriana · 20 años · Gran Canaria · Filología Hispánica · University of Sheffield",
+        defaultPhoto: createEditorialScene({
+          topColor: "#aeb8c2",
+          bottomColor: "#dce2e8",
+          accent: "#2f5241",
+          badge: "Sheffield · Reino Unido",
+          title: "University of Sheffield · Students' Union",
+          subtitle: "Filología Hispánica",
+          kind: "sheffield"
+        })
+      },
+      {
+        id: "chiba",
+        city: "Chiba",
+        country: "Japón",
+        isoNumeric: "392",
+        coords: [140.1233, 35.6074],
+        pinOffset: [28, -24],
+        university: "Campus Universitario en Chiba",
+        student: "Nea, 22 años",
+        origin: "Filipinas",
+        degree: "Lenguas Modernas",
+        spaceType: "Mirada desde interior acristalado hacia amplia pradera verde y pabellón moderno",
+        environment: "Entorno ajardinado espacioso, arquitectura contemporánea y cielo sereno",
+        photoTitle: "Vista a través de un gran ventanal hacia el césped y el edificio curvo/acristalado",
+        photoWhy: "Esta foto llama la atención porque mira desde dentro, a través de un ventanal amplio, hacia una zona verde limpia y un edificio moderno. Para Nea, que llega desde Filipinas a Chiba para estudiar Lenguas Modernas, transmite una sensación de calma y de espacio cuidado, muy distinta a un pasillo cerrado. Lo que revela del espacio es una arquitectura luminosa y ordenada que abre la mirada hacia jardines amplios y despejados.",
+        experienceInsight: "Sugiere un día a día tranquilo y desahogado, con sitio para respirar y con un entorno muy cuidado que acompaña mientras pasas de una zona a otra.",
+        personalReflection: "Con Nea, que viene de Filipinas a Chiba para estudiar Lenguas Modernas, la imagen parece pedir justamente eso: parar un segundo y mirar con calma. Que no parta de España sino de Filipinas para estudiar idiomas en Japón le da al conjunto otra mirada distinta.",
+        photoAuthor: "Fotografía aportada por Nea (22 años · Filipinas)",
+        testimony: "“Mirar hacia un espacio tan amplio y cuidado mientras estudias Lenguas Modernas en Chiba transmite calma y te invita a observar mucho el entorno.”",
+        testimonyAuthor: "Testimonio asociado a Nea · 22 años · Filipinas · Lenguas Modernas · Chiba",
+        defaultPhoto: createEditorialScene({
+          topColor: "#a8cde2",
+          bottomColor: "#edf4f0",
+          accent: "#2f5241",
+          badge: "Chiba · Japón",
+          title: "Chiba · Campus Universitario",
+          subtitle: "Lenguas Modernas",
+          kind: "chiba"
+        })
+      },
+      {
+        id: "corea_sur",
+        city: "Seúl",
+        country: "Corea del Sur",
+        isoNumeric: "410",
+        coords: [127.058, 37.597],
+        pinOffset: [26, 18],
+        university: "HUFS — Hankuk University of Foreign Studies",
+        student: "Iri (mujer), 24 años",
+        origin: "Gran Canaria",
+        degree: "Filología Hispánica",
+        spaceType: "Edificio institucional en altura sobre ladera ajardinada con colores otoñales",
+        environment: "Entorno urbano de gran escala con árboles de otoño y diseño floral en el césped",
+        photoTitle: "Edificio institucional de HUFS con arbolado otoñal y letras florales en el jardín",
+        photoWhy: "Me quedé con esta foto porque junta un edificio grande con un jardín lleno de tonos de otoño y detalles florales en el césped. Saliendo de Gran Canaria para estudiar Filología Hispánica en Seúl, la imagen ayuda a hacerse cargo del tamaño del campus y de cómo se nota cuando cambia la estación. Revela un entorno amplio, escalonado y muy marcado por el paso del tiempo en los árboles y en los jardines.",
+        experienceInsight: "Hace pensar en una experiencia universitaria en un campus grande y con estaciones bien marcadas, donde los jardines y las cuestas forman parte del camino diario.",
+        personalReflection: "En el caso de Iri, estudiar Filología Hispánica en Seúl (HUFS) a los 24 años, saliendo de Gran Canaria, da un contraste muy interesante frente a lo de Adriana en Sheffield. Es la misma carrera, pero vivirla en Corea o en el Reino Unido cambia el paisaje y la forma de estar.",
+        photoAuthor: "Fotografía aportada por Iri (mujer · 24 años · Gran Canaria)",
+        testimony: "“Estudiar Filología Hispánica en Seúl en HUFS y ver el cambio de estación en el campus es una experiencia muy distinta y enriquecedora.”",
+        testimonyAuthor: "Testimonio asociado a Iri · Mujer · 24 años · Gran Canaria · Filología Hispánica · HUFS",
+        defaultPhoto: createEditorialScene({
+          topColor: "#94b8d6",
+          bottomColor: "#f3ece1",
+          accent: "#8c2d19",
+          badge: "Seúl · Corea del Sur",
+          title: "HUFS — Seúl",
+          subtitle: "Filología Hispánica",
+          kind: "seul"
+        })
+      },
+      {
+        id: "virginia_occidental",
+        city: "Virginia Occidental",
+        country: "Estados Unidos",
+        isoNumeric: "840",
+        coords: [-79.9559, 39.6295],
+        pinOffset: [-52, -22],
+        university: "Innovation Center · Campus Universitario en Virginia Occidental",
+        student: "Curro, 20 años",
+        origin: "Gran Canaria",
+        degree: "Ingeniería Informática",
+        spaceType: "Edificio moderno acristalado con escalinata exterior y jardines cubiertos de nieve",
+        environment: "Entorno universitario invernal en Estados Unidos con fuerte contraste estacional",
+        photoTitle: "Innovation Center tras una nevada ligera con escalinata y farola",
+        photoWhy: "Elegí esta foto porque reúne en un solo golpe de vista el choque de mundos que supone para Curro, con 20 años y viniendo de Gran Canaria, estudiar Ingeniería Informática en Virginia Occidental. Por un lado, está el Innovation Center, con su fachada de cristal, columnas y escalinata amplia, que encaja muy bien con un espacio moderno y tecnológico; por otro, la capa de nieve sobre el césped, las hojas secas y el cielo gris dejan clarísimo el cambio de clima y de paisaje respecto a la isla. Lo que revela del espacio es un entorno universitario grande, contemporáneo y con una estacionalidad muy marcada: los exteriores están cubiertos de escarcha o nieve fina y el frío empuja a resguardarse dentro, mientras la entrada con escaleras y farola marca un paso claro entre el exterior invernal y los espacios de trabajo del edificio.",
+        experienceInsight: "Da pie a pensar en cómo cambia la rutina de una ingeniería informática cuando estás lejos de Gran Canaria, en un campus amplio donde el frío invernal concentra la actividad en el interior de edificios tecnológicos.",
+        personalReflection: "Pensando en Curro, irse de Gran Canaria a Virginia Occidental para estudiar Ingeniería Informática es dar un salto grande en distancia y en contexto. Ver el Innovation Center con el césped nevado delante resume de maravilla ese cambio de clima y de horizonte.",
+        photoAuthor: "Fotografía aportada por Curro (20 años · Gran Canaria)",
+        testimony: "“Adaptarse a un entorno universitario en Virginia Occidental mientras estudias Ingeniería Informática te hace valorar mucho el cambio de rutina y contexto.”",
+        testimonyAuthor: "Testimonio asociado a Curro · 20 años · Gran Canaria · Ingeniería Informática · Virginia Occidental",
+        defaultPhoto: ""
+      },
+      {
+        id: "alicante",
+        city: "Alicante",
+        country: "España",
+        isoNumeric: "724",
+        coords: [-0.513, 38.384],
+        pinOffset: [-28, -28],
+        university: "Campus Universitario de Alicante",
+        student: "Nazaret, 20 años",
+        origin: "Gran Canaria",
+        degree: "Traducción e Interpretación",
+        spaceType: "Edificio con bloques de vidrio, hiedra trepadora y palmera",
+        environment: "Entorno mediterráneo soleado con vegetación y aves",
+        photoTitle: "Fachada con bloques de vidrio, vegetación trepadora y palmera bajo cielo azul",
+        photoWhy: "Escogí esta foto porque junta bloques de cristal, vegetación trepadora, una palmera y un cielo despejado, con esa sensación de sitio luminoso y abierto. En el caso de Nazaret, que estudia Traducción e Interpretación en Alicante viniendo de Gran Canaria, encaja bien con una luz amable y un entorno donde lo natural se cuela en el edificio. Revela un rincón agradable y soleado, pensado para moverse con soltura y parar un rato al aire libre.",
+        experienceInsight: "Sugiere un día a día luminoso y abierto, con rincones agradables para pasar entre clases o sentarse un rato al sol.",
+        personalReflection: "En el caso de Nazaret, estudiar Traducción e Interpretación en Alicante viniendo de Gran Canaria tiene un punto cercano en la luz y el clima, aunque el entorno sea otro. Esa claridad de la foto pega bien con un oficio que consiste en hacer de puente entre idiomas.",
+        photoAuthor: "Fotografía aportada por Nazaret (20 años · Gran Canaria)",
+        testimony: "“La luz y los espacios con vegetación hacen que el día a día en el campus se sienta abierto y agradable.”",
+        testimonyAuthor: "Testimonio asociado a Nazaret · 20 años · Gran Canaria · Traducción e Interpretación · Alicante",
+        defaultPhoto: createEditorialScene({
+          topColor: "#79b2dc",
+          bottomColor: "#e6f2fa",
+          accent: "#8c2d19",
+          badge: "Alicante · España",
+          title: "Campus Universitario de Alicante",
+          subtitle: "Traducción e Interpretación",
+          kind: "alicante"
+        })
+      },
+      {
+        id: "salamanca",
+        city: "Salamanca",
+        country: "España",
+        isoNumeric: "724",
+        coords: [-5.6635, 40.964],
+        pinOffset: [-36, 22],
+        university: "Entorno Universitario Histórico de Salamanca",
+        student: "Aitor, 20 años (autor)",
+        origin: "Gran Canaria",
+        degree: "Comunicación y Creación Audiovisual",
+        spaceType: "Arquitectura clásica de piedra con columnas, frontón y escalinata",
+        environment: "Conjunto monumental de piedra arenisca y plaza abierta bajo cielo despejado",
+        photoTitle: "Fachada clásica con columnas y escalinata en Salamanca",
+        photoWhy: "Elegí esta toma porque la piedra, las columnas y la escalinata concentran de golpe el peso histórico de Salamanca y cómo la luz se posa sobre ellas. Como yo mismo lo vivo, venir de Gran Canaria a estudiar Comunicación y Creación Audiovisual aquí es cambiar el mar por la piedra y fijarse mucho en cómo el escenario condiciona la mirada. Revela una arquitectura clásica y abierta que da mucho juego para observar volúmenes, sombras y vida de calle.",
+        experienceInsight: "Habla de una vida universitaria muy pegada a la ciudad antigua, donde caminar entre edificios históricos y plazas forma parte normal de cada día.",
+        personalReflection: "Como yo mismo lo vivo, venir de Gran Canaria a Salamanca para estudiar Comunicación y Creación Audiovisual es pasar del mar y la isla a una ciudad de piedra llena de historia. Mirar estos sitios desde lo audiovisual te lleva a fijarte en cómo la luz y los muros van contando una historia.",
+        photoAuthor: "Fotografía de Aitor (20 años · Gran Canaria · Autor)",
+        testimony: "“Vivir la universidad en Salamanca viniendo de Gran Canaria, y mirarla desde Comunicación y Creación Audiovisual, hace que cada espacio tenga un peso visual y cultural muy especial.”",
+        testimonyAuthor: "Testimonio asociado a Aitor · 20 años · Gran Canaria · Comunicación y Creación Audiovisual · Salamanca",
+        defaultPhoto: createEditorialScene({
+          topColor: "#6ca3cf",
+          bottomColor: "#f3ead8",
+          accent: "#9a671e",
+          badge: "Salamanca · España",
+          title: "Salamanca · Entorno Histórico",
+          subtitle: "Aitor · Comunicación y Creación Audiovisual",
+          kind: "salamanca"
+        })
+      },
+      {
+        id: "valencia",
+        city: "Valencia",
+        country: "España",
+        isoNumeric: "724",
+        coords: [-0.343, 39.481],
+        pinOffset: [26, 22],
+        university: "Entorno Politécnico de Valencia",
+        student: "Deriman, 20 años",
+        origin: "Gran Canaria",
+        degree: "Ingeniería Informática",
+        spaceType: "Plaza de acceso con palmeras altas, bancos y fachada de escuela técnica",
+        environment: "Luz mediterránea intensa, palmeras esbeltas y espacio peatonal abierto",
+        photoTitle: "Entrada de escuela técnica en Valencia enmarcada por palmeras altas y bancos",
+        photoWhy: "Esta foto me gusta porque muestra la llegada a un edificio técnico a través de una plaza abierta, con bancos, palmeras altas y buena luz. Pensando en Deriman, que estudia Ingeniería Informática en Valencia viniendo de Gran Canaria, refleja bien esos ratos libres de charla o desconexión entre horas de clase. Revela un espacio exterior amplio y despejado que invita a quedarse un rato fuera antes o después de entrar.",
+        experienceInsight: "Muestra un entorno con plazas amplias y sitios al aire libre con buena luz, pensados para moverse sin agobios y parar un rato entre horas.",
+        personalReflection: "Pensando en Deriman, hacer Ingeniería Informática en Valencia viniendo de Gran Canaria une lo técnico con un ambiente mediterráneo abierto. Esa plaza con bancos y palmeras retrata bien esos ratos sueltos de charla y desconexión entre horas de clase.",
+        photoAuthor: "Fotografía aportada por Deriman (20 años · Gran Canaria)",
+        testimony: "“Tener una plaza amplia con bancos y palmeras en la entrada hace que los ratos libres entre clases sean muy llevaderos.”",
+        testimonyAuthor: "Testimonio asociado a Deriman · 20 años · Gran Canaria · Ingeniería Informática · Valencia",
+        defaultPhoto: createEditorialScene({
+          topColor: "#639dcf",
+          bottomColor: "#eaf2f7",
+          accent: "#2f5241",
+          badge: "Valencia · España",
+          title: "Valencia · Entorno Técnico",
+          subtitle: "Deriman · Ingeniería Informática",
+          kind: "valencia"
+        })
+      },
+      {
+        id: "madrid",
+        city: "Madrid",
+        country: "España",
+        isoNumeric: "724",
+        coords: [-3.726, 40.443],
+        pinOffset: [24, -18],
+        university: "ETSIAE — Escuela Técnica Superior de Ingeniería Aeronáutica y del Espacio",
+        student: "Pablo, 20 años",
+        origin: "Gran Canaria",
+        degree: "Ingeniería Aeroespacial",
+        spaceType: "Escuela técnica con escalinata de acceso, banderas y arbolado",
+        environment: "Campus politécnico con sombra de árboles y fuerte identidad disciplinar",
+        photoTitle: "Fachada de la ETSIAE con banderas, pancarta conmemorativa y escalinata",
+        photoWhy: "Elegí esta fotografía porque se ve muy bien el carácter de la escuela, su historia, la entrada con escalones y el arbolado que la rodea. Para Pablo, que va de Gran Canaria a Madrid a estudiar Ingeniería Aeroespacial, la imagen transmite un ambiente serio, con identidad propia y mucha tradición técnica. Revela una entrada con presencia y zonas de sombra que marcan el paso diario hacia un espacio de exigencia y especialización.",
+        experienceInsight: "Hace pensar en una rutina exigente y muy marcada por el ambiente de escuela técnica, con el paso diario por la entrada y las zonas de sombra.",
+        personalReflection: "En el caso de Pablo, irse de Gran Canaria a Madrid a estudiar Ingeniería Aeroespacial supone meterse en una escuela muy conocida y exigente. La fachada, las banderas y la escalinata transmiten ese aire serio y de mucha proyección.",
+        photoAuthor: "Fotografía aportada por Pablo (20 años · Gran Canaria)",
+        testimony: "“Entrar cada día a una escuela enfocada en lo aeroespacial te hace sentir parte de un entorno muy concreto y exigente.”",
+        testimonyAuthor: "Testimonio asociado a Pablo · 20 años · Gran Canaria · Ingeniería Aeroespacial · Madrid",
+        defaultPhoto: createEditorialScene({
+          topColor: "#639dcf",
+          bottomColor: "#e6f0f7",
+          accent: "#8c2d19",
+          badge: "Madrid · España",
+          title: "ETSIAE — Madrid",
+          subtitle: "Pablo · Ingeniería Aeroespacial",
+          kind: "madrid"
+        })
+      }
+    ];
+
+    const STORAGE_KEY_DATA = "atlas_uni_11_exact_data_v2";
+    const STORAGE_KEY_PHOTOS = "atlas_uni_11_exact_photos_v1";
+
+    let state = {
+      selectedId: UNIVERSITIES[0].id,
+      editing: false,
+      zoom: 1,
+      pan: { x: 0, y: 0 },
+      data: loadData(),
+      photos: loadPhotos()
+    };
+
+    function showNotice(message) {
+      const bar = document.getElementById("notice-bar");
+      document.getElementById("notice-text").textContent = message;
+      bar.classList.add("visible");
+    }
+
+    document.getElementById("notice-close").addEventListener("click", () => {
+      document.getElementById("notice-bar").classList.remove("visible");
+    });
+
+    function loadData() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY_DATA) || "{}");
+        return UNIVERSITIES.map(u => ({ ...u, ...(saved[u.id] || {}) }));
+      } catch {
+        return UNIVERSITIES.map(u => ({ ...u }));
+      }
+    }
+
+    function saveData() {
+      try {
+        const map = {};
+        state.data.forEach(item => {
+          map[item.id] = {
+            university: item.university,
+            student: item.student,
+            origin: item.origin,
+            degree: item.degree,
+            spaceType: item.spaceType,
+            environment: item.environment,
+            photoTitle: item.photoTitle,
+            photoWhy: item.photoWhy,
+            experienceInsight: item.experienceInsight,
+            personalReflection: item.personalReflection,
+            photoAuthor: item.photoAuthor,
+            testimony: item.testimony,
+            testimonyAuthor: item.testimonyAuthor
+          };
+        });
+        localStorage.setItem(STORAGE_KEY_DATA, JSON.stringify(map));
+      } catch {
+        showNotice("No se pudieron guardar los cambios en localStorage.");
+      }
+    }
+
+    function loadPhotos() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_KEY_PHOTOS) || "{}");
+      } catch {
+        return {};
+      }
+    }
+
+    function savePhotos() {
+      try {
+        localStorage.setItem(STORAGE_KEY_PHOTOS, JSON.stringify(state.photos));
+      } catch {
+        showNotice("No se pudo guardar la imagen en localStorage por límite de espacio.");
+      }
+    }
+
+    function getDisplayPhoto(uni) {
+      if (state.photos[uni.id]) return state.photos[uni.id];
+      return uni.defaultPhoto || "";
+    }
+
+    // Navegación por pestañas
+    document.querySelectorAll("nav.tabs button").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("nav.tabs button").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        const target = btn.dataset.tab;
+        document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
+        document.getElementById(target).classList.add("active");
+        if (target === "compare-view") renderComparisonTable();
+        if (target === "photos-view") renderPhotosGrid();
+        if (target === "map-view") renderPins();
+      });
+    });
+
+    document.getElementById("go-photos-btn").addEventListener("click", () => {
+      document.querySelector('nav.tabs button[data-tab="photos-view"]').click();
+    });
+
+    // Mapa mundi vectorial con países diferenciados y chinchetas anticolisión
+    const svg = d3.select("#world-map");
+    const width = 960;
+    const height = 540;
+    const mapLayer = svg.append("g").attr("id", "map-layer");
+    const countriesLayer = mapLayer.append("g");
+    const pinsLayer = mapLayer.append("g");
+
+    const projection = d3.geoNaturalEarth1()
+      .scale(175)
+      .translate([width / 2, height / 2 + 16]);
+    const pathGenerator = d3.geoPath().projection(projection);
+
+    const countryPalette = ["#e8e1d2", "#dfd6c3", "#d7ceb9", "#e3dccb", "#dad1be", "#e5dfd0"];
+    const highlightedCountryColors = {
+      "724": "#eccfc2", // España
+      "032": "#d3e3da", // Argentina
+      "152": "#d7e4ef", // Chile
+      "826": "#e3dcef", // Reino Unido
+      "392": "#f2e1c2", // Japón
+      "410": "#d4e8e3", // Corea del Sur
+      "840": "#e7dccb"  // Estados Unidos
+    };
+
+    fetch("https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json")
+      .then(res => res.json())
+      .then(world => {
+        const countries = topojson.feature(world, world.objects.countries).features
+          .filter(f => String(f.id) !== "010");
+        const activeSet = new Set(state.data.map(u => u.isoNumeric));
+
+        countriesLayer.selectAll("path")
+          .data(countries)
+          .join("path")
+          .attr("class", d => "country-path" + (activeSet.has(String(d.id)) ? " highlighted-country" : ""))
+          .attr("d", pathGenerator)
+          .attr("fill", (d, i) => highlightedCountryColors[String(d.id)] || countryPalette[i % countryPalette.length])
+          .append("title")
+          .text(d => (d.properties && d.properties.name) || "País");
+
+        renderPins();
+      })
+      .catch(() => {
+        countriesLayer.append("text")
+          .attr("x", width / 2)
+          .attr("y", height / 2)
+          .attr("text-anchor", "middle")
+          .text("No se pudo cargar world-atlas; verifica la conexión a internet.");
+      });
+
+    function renderPins() {
+      pinsLayer.selectAll("*").remove();
+
+      const placedNodes = state.data.map((uni, idx) => {
+        const projected = projection(uni.coords) || [width / 2, height / 2];
+        const [px, py] = projected;
+        const [ox, oy] = uni.pinOffset || [0, -22];
+        const labelText = `${idx + 1}. ${uni.city}`;
+        const boxW = Math.max(68, Math.min(136, labelText.length * 5.8 + 14));
+        const boxH = 19;
+
+        return {
+          uni,
+          idx,
+          px,
+          py,
+          lx: px + ox,
+          ly: py + oy,
+          boxW,
+          boxH,
+          labelText
+        };
+      });
+
+      const padX = 6;
+      const padY = 5;
+      for (let iter = 0; iter < 40; iter++) {
+        for (let i = 0; i < placedNodes.length; i++) {
+          for (let j = i + 1; j < placedNodes.length; j++) {
+            const a = placedNodes[i];
+            const b = placedNodes[j];
+            const overlapX = (a.boxW + b.boxW) / 2 + padX - Math.abs(a.lx - b.lx);
+            const overlapY = (a.boxH + b.boxH) / 2 + padY - Math.abs(a.ly - b.ly);
+            if (overlapX > 0 && overlapY > 0) {
+              if (overlapX < overlapY) {
+                const shift = (overlapX / 2) * 0.65;
+                if (a.lx <= b.lx) {
+                  a.lx -= shift;
+                  b.lx += shift;
+                } else {
+                  a.lx += shift;
+                  b.lx -= shift;
+                }
+              } else {
+                const shift = (overlapY / 2) * 0.65;
+                if (a.ly <= b.ly) {
+                  a.ly -= shift;
+                  b.ly += shift;
+                } else {
+                  a.ly += shift;
+                  b.ly -= shift;
+                }
+              }
+            }
+          }
+        }
+        placedNodes.forEach(n => {
+          n.lx = Math.max(n.boxW / 2 + 8, Math.min(width - n.boxW / 2 - 8, n.lx));
+          n.ly = Math.max(n.boxH / 2 + 8, Math.min(height - n.boxH / 2 - 8, n.ly));
+        });
+      }
+
+      placedNodes.forEach(node => {
+        const { uni, px, py, lx, ly, boxW, boxH, labelText } = node;
+        const isSelected = uni.id === state.selectedId;
+
+        const g = pinsLayer.append("g")
+          .attr("class", "pin-group" + (isSelected ? " selected" : ""))
+          .on("click", () => {
+            state.selectedId = uni.id;
+            state.editing = false;
+            renderPins();
+            renderDetailPanel();
+          });
+
+        g.append("line")
+          .attr("class", "pin-leader")
+          .attr("x1", px)
+          .attr("y1", py)
+          .attr("x2", lx)
+          .attr("y2", ly);
+
+        g.append("circle")
+          .attr("class", "pin-dot")
+          .attr("cx", px)
+          .attr("cy", py)
+          .attr("r", isSelected ? 7 : 5.5);
+
+        g.append("rect")
+          .attr("class", "pin-pill-bg")
+          .attr("x", lx - boxW / 2)
+          .attr("y", ly - boxH / 2)
+          .attr("width", boxW)
+          .attr("height", boxH)
+          .attr("rx", 5);
+
+        g.append("text")
+          .attr("class", "pin-badge")
+          .attr("x", lx)
+          .attr("y", ly + 3.5)
+          .attr("text-anchor", "middle")
+          .text(labelText);
+      });
+    }
+
+    // Zoom y paneo interactivo
+    function applyTransform() {
+      mapLayer.attr("transform", `translate(${state.pan.x}, ${state.pan.y}) scale(${state.zoom})`);
+    }
+
+    document.getElementById("zoom-in").addEventListener("click", () => {
+      state.zoom = Math.min(3.5, +(state.zoom + 0.35).toFixed(2));
+      applyTransform();
+    });
+
+    document.getElementById("zoom-out").addEventListener("click", () => {
+      state.zoom = Math.max(1, +(state.zoom - 0.35).toFixed(2));
+      if (state.zoom === 1) state.pan = { x: 0, y: 0 };
+      applyTransform();
+    });
+
+    document.getElementById("zoom-reset").addEventListener("click", () => {
+      state.zoom = 1;
+      state.pan = { x: 0, y: 0 };
+      applyTransform();
+    });
+
+    const mapWrapper = document.getElementById("map-wrapper");
+    let dragStart = null;
+
+    mapWrapper.addEventListener("pointerdown", e => {
+      if (e.target.closest(".pin-group")) return;
+      if (state.zoom <= 1) return;
+      dragStart = { x: e.clientX - state.pan.x, y: e.clientY - state.pan.y };
+      mapWrapper.setPointerCapture(e.pointerId);
+    });
+
+    mapWrapper.addEventListener("pointermove", e => {
+      if (!dragStart) return;
+      state.pan.x = e.clientX - dragStart.x;
+      state.pan.y = e.clientY - dragStart.y;
+      applyTransform();
+    });
+
+    mapWrapper.addEventListener("pointerup", () => {
+      dragStart = null;
+    });
+
+    // Ficha detallada
+    function renderDetailPanel() {
+      const uni = state.data.find(u => u.id === state.selectedId) || state.data[0];
+      const photoSrc = getDisplayPhoto(uni);
+      const panel = document.getElementById("detail-panel");
+
+      const chips = state.data.map((u, i) =>
+        `<button class="uni-chip ${u.id === uni.id ? "active" : ""}" data-id="${u.id}" type="button">${i + 1}. ${escapeHtml(u.city)}</button>`
+      ).join("");
+
+      panel.innerHTML = `
+        <div class="uni-selector-strip">${chips}</div>
+
+        <div class="meta-row">
+          <span class="tag accent">${escapeHtml(uni.city)}, ${escapeHtml(uni.country)}</span>
+          <span class="tag sage">${escapeHtml(uni.student)}</span>
+          <span class="tag">Origen: ${escapeHtml(uni.origin)}</span>
+        </div>
+
+        <h2 style="margin:0 0 8px; font-size:1.3rem; line-height:1.25;">${escapeHtml(uni.university)}</h2>
+
+        <div class="student-summary">
+          <strong>Estudiante:</strong> ${escapeHtml(uni.student)} · <strong>Procedencia:</strong> ${escapeHtml(uni.origin)} · <strong>Grado:</strong> ${escapeHtml(uni.degree)}
+        </div>
+
+        <div class="photo-stage">
+          ${photoSrc
+            ? `<img src="${escapeAttr(photoSrc)}" alt="${escapeAttr(uni.photoTitle)}" />`
+            : `<div class="photo-placeholder">
+                 <strong>Sin fotografía subida aún para ${escapeHtml(uni.city)}</strong><br/>
+                 Sube la fotografía de Curro en la pestaña <em>Gestionar Fotos</em> cuando quieras mostrarla aquí.
+               </div>`
+          }
+        </div>
+
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; flex-wrap:wrap;">
+          <div class="attribution-line" style="margin:0;">
+            <strong>Fotografía:</strong> ${escapeHtml(uni.photoTitle)}<br/>
+            <strong>Autoría:</strong> ${escapeHtml(uni.photoAuthor)}
+          </div>
+          <button class="btn" id="toggle-edit-btn" type="button">${state.editing ? "Cerrar edición" : "Editar ficha"}</button>
+        </div>
+
+        <div class="edit-box ${state.editing ? "open" : ""}" id="edit-box">
+          <label for="f-student">Estudiante y edad</label>
+          <input type="text" id="f-student" value="${escapeAttr(uni.student)}" />
+
+          <label for="f-degree">Grado / Carrera</label>
+          <input type="text" id="f-degree" value="${escapeAttr(uni.degree)}" />
+
+          <label for="f-photoAuthor">Autoría de la fotografía</label>
+          <input type="text" id="f-photoAuthor" value="${escapeAttr(uni.photoAuthor)}" />
+
+          <label for="f-photoWhy">Por qué se elige la fotografía y qué revela del espacio</label>
+          <textarea id="f-photoWhy">${escapeHtml(uni.photoWhy)}</textarea>
+
+          <label for="f-experienceInsight">Qué revela sobre la experiencia universitaria</label>
+          <textarea id="f-experienceInsight">${escapeHtml(uni.experienceInsight)}</textarea>
+
+          <label for="f-personalReflection">Reflexión personal</label>
+          <textarea id="f-personalReflection">${escapeHtml(uni.personalReflection)}</textarea>
+
+          <label for="f-testimony">Testimonio</label>
+          <textarea id="f-testimony">${escapeHtml(uni.testimony)}</textarea>
+
+          <label for="f-testimonyAuthor">Identificación del testimonio</label>
+          <input type="text" id="f-testimonyAuthor" value="${escapeAttr(uni.testimonyAuthor)}" />
+
+          <div style="margin-top:10px;">
+            <button class="btn primary" id="save-edit-btn" type="button">Guardar cambios</button>
+          </div>
+        </div>
+
+        <div class="section-block">
+          <h4>Por qué se elige la fotografía y qué revela del espacio</h4>
+          <p>${escapeHtml(uni.photoWhy)}</p>
+          <div class="attribution-line"><strong>Espacio y entorno:</strong> ${escapeHtml(uni.spaceType)} · ${escapeHtml(uni.environment)}</div>
+        </div>
+
+        <div class="section-block">
+          <h4>Qué nos permite conocer sobre la experiencia universitaria</h4>
+          <p>${escapeHtml(uni.experienceInsight)}</p>
+        </div>
+
+        <div class="section-block">
+          <h4>Reflexión personal</h4>
+          <div class="reflection-box">${escapeHtml(uni.personalReflection)}</div>
+        </div>
+
+        <div class="section-block">
+          <h4>Testimonio</h4>
+          <blockquote class="testimonio">${escapeHtml(uni.testimony)}</blockquote>
+          <div class="attribution-line">${escapeHtml(uni.testimonyAuthor)}</div>
+        </div>
+      `;
+
+      panel.querySelectorAll(".uni-chip").forEach(chip => {
+        chip.addEventListener("click", () => {
+          state.selectedId = chip.dataset.id;
+          state.editing = false;
+          renderPins();
+          renderDetailPanel();
+        });
+      });
+
+      document.getElementById("toggle-edit-btn").addEventListener("click", () => {
+        state.editing = !state.editing;
+        renderDetailPanel();
+      });
+
+      const saveBtn = document.getElementById("save-edit-btn");
+      if (saveBtn) {
+        saveBtn.addEventListener("click", () => {
+          uni.student = document.getElementById("f-student").value.trim() || uni.student;
+          uni.degree = document.getElementById("f-degree").value.trim() || uni.degree;
+          uni.photoAuthor = document.getElementById("f-photoAuthor").value.trim() || uni.photoAuthor;
+          uni.photoWhy = document.getElementById("f-photoWhy").value.trim() || uni.photoWhy;
+          uni.experienceInsight = document.getElementById("f-experienceInsight").value.trim() || uni.experienceInsight;
+          uni.personalReflection = document.getElementById("f-personalReflection").value.trim() || uni.personalReflection;
+          uni.testimony = document.getElementById("f-testimony").value.trim() || uni.testimony;
+          uni.testimonyAuthor = document.getElementById("f-testimonyAuthor").value.trim() || uni.testimonyAuthor;
+          saveData();
+          state.editing = false;
+          renderDetailPanel();
+          renderComparisonTable();
+          showNotice(`Ficha de ${uni.city} guardada en el navegador.`);
+        });
+      }
+    }
+
+    // Tabla comparativa
+    function renderComparisonTable() {
+      const tbody = document.querySelector("#comparison-table tbody");
+      tbody.innerHTML = state.data.map(u => `
+        <tr>
+          <td>
+            <strong>${escapeHtml(u.city)}</strong> (${escapeHtml(u.country)})<br/>
+            <span style="color:var(--ink-soft); font-size:0.8rem;">${escapeHtml(u.university)}</span>
+          </td>
+          <td>
+            <strong>${escapeHtml(u.student)}</strong><br/>
+            Origen: ${escapeHtml(u.origin)}<br/>
+            Grado: ${escapeHtml(u.degree)}
+          </td>
+          <td>
+            ${escapeHtml(u.spaceType)}<br/>
+            <span style="color:var(--ink-muted); font-size:0.8rem;">${escapeHtml(u.environment)}</span>
+          </td>
+          <td>${escapeHtml(u.photoWhy)} ${escapeHtml(u.experienceInsight)}</td>
+          <td>${escapeHtml(u.personalReflection)}</td>
+        </tr>
+      `).join("");
+    }
+
+    // Gestor de fotos
+    function renderPhotosGrid() {
+      const grid = document.getElementById("photos-grid");
+      grid.innerHTML = state.data.map((u, i) => {
+        const src = getDisplayPhoto(u);
+        const hasUploaded = Boolean(state.photos[u.id]);
+        return `
+          <div class="photo-slot-card">
+            <div style="font-size:0.78rem; font-weight:700; color:var(--accent);">
+              ${i + 1}. ${escapeHtml(u.city)} · ${escapeHtml(u.student)}
+            </div>
+            <div style="font-weight:600; font-size:0.88rem;">${escapeHtml(u.university)}</div>
+            <div class="photo-slot-thumb">
+              ${src
+                ? `<img src="${escapeAttr(src)}" alt="${escapeAttr(u.city)}" />`
+                : "Sin foto subida aún (Virginia Occidental)"
+              }
+            </div>
+            <div style="font-size:0.75rem; color:var(--ink-muted);">
+              ${hasUploaded ? "Foto personalizada guardada" : (src ? "Escena base" : "Pendiente de subir")}
+            </div>
+            <div style="display:flex; gap:6px;">
+              <label class="btn" style="cursor:pointer; flex:1; text-align:center;">
+                Subir / Cambiar foto
+                <input type="file" accept="image/*" data-uni-id="${u.id}" class="photo-file-input" hidden />
+              </label>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      grid.querySelectorAll(".photo-file-input").forEach(input => {
+        input.addEventListener("change", e => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          compressImageFile(file, dataUrl => {
+            state.photos[input.dataset.uniId] = dataUrl;
+            savePhotos();
+            renderPhotosGrid();
+            renderDetailPanel();
+            showNotice("Fotografía actualizada y guardada en el navegador.");
+          });
+        });
+      });
+    }
+
+    document.getElementById("clear-custom-photos-btn").addEventListener("click", () => {
+      state.photos = {};
+      savePhotos();
+      renderPhotosGrid();
+      renderDetailPanel();
+      showNotice("Fotos personalizadas limpiadas.");
+    });
+
+    document.getElementById("reset-all-data-btn").addEventListener("click", () => {
+      localStorage.removeItem(STORAGE_KEY_DATA);
+      state.data = UNIVERSITIES.map(u => ({ ...u }));
+      state.editing = false;
+      renderPins();
+      renderDetailPanel();
+      renderComparisonTable();
+      showNotice("Textos base de las 11 fichas restablecidos.");
+    });
+
+    function compressImageFile(file, callback) {
+      try {
+        const reader = new FileReader();
+        reader.onload = ev => {
+          const img = new Image();
+          img.onload = () => {
+            const maxDim = 960;
+            let { width: w, height: h } = img;
+            if (w > maxDim || h > maxDim) {
+              if (w > h) {
+                h = Math.round(h * (maxDim / w));
+                w = maxDim;
+              } else {
+                w = Math.round(w * (maxDim / h));
+                h = maxDim;
+              }
+            }
+            const canvas = document.createElement("canvas");
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(img, 0, 0, w, h);
+            callback(canvas.toDataURL("image/jpeg", 0.84));
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+      } catch {
+        showNotice("No se pudo procesar la imagen seleccionada.");
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function escapeAttr(str) {
+      return escapeHtml(str).replace(/'/g, "&#39;");
+    }
+
+    // Inicialización
+    renderDetailPanel();
+    renderComparisonTable();
+  </script>
+</body>
+</html>
